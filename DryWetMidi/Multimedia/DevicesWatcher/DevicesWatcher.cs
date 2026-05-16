@@ -67,6 +67,16 @@ namespace Melanchall.DryWetMidi.Multimedia
                     {
                         if (_instance == null)
                         {
+                            // Register cleanup handlers FIRST so they fire before
+                            // MidiDevicesSession's ProcessExit handler. This guarantees the
+                            // polling thread is joined (and stopped) before the native session
+                            // is disposed, preventing a race where the still-running thread
+                            // calls GetSessionHandle() on an already-disposed handle and
+                            // inadvertently reopens a native session whose callbacks are never
+                            // cleaned up and may fire during CLR teardown.
+                            AppDomain.CurrentDomain.DomainUnload += OnDomainUnloadOrExit;
+                            AppDomain.CurrentDomain.ProcessExit += OnDomainUnloadOrExit;
+
                             try
                             {
                                 var sessionHandle = MidiDevicesSession.GetSessionHandle();
@@ -88,9 +98,6 @@ namespace Melanchall.DryWetMidi.Multimedia
                                     MidiDevicesSession.OutputDeviceAdded += _instance.OnOutputDeviceAdded;
                                     MidiDevicesSession.OutputDeviceRemoved += _instance.OnOutputDeviceRemoved;
                                 }
-
-                                AppDomain.CurrentDomain.DomainUnload += OnDomainUnloadOrExit;
-                                AppDomain.CurrentDomain.ProcessExit += OnDomainUnloadOrExit;
                             }
                             catch (Exception ex)
                             {

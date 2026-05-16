@@ -85,6 +85,9 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         private static void InputDeviceCallback(IntPtr info, bool operation)
         {
+            if (Environment.HasShutdownStarted)
+                return;
+
             if (operation)
                 InputDeviceAdded?.Invoke(null, info);
             else
@@ -93,6 +96,9 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         private static void OutputDeviceCallback(IntPtr info, bool operation)
         {
+            if (Environment.HasShutdownStarted)
+                return;
+
             if (operation)
                 OutputDeviceAdded?.Invoke(null, info);
             else
