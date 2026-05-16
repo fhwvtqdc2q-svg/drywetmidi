@@ -1,5 +1,8 @@
 ﻿using Melanchall.DryWetMidi.Configuration;
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 
 namespace Melanchall.DryWetMidi.Multimedia
 {
@@ -28,7 +31,11 @@ namespace Melanchall.DryWetMidi.Multimedia
         private static volatile DevicesWatcher _instance;
         private static readonly object _lockObject = new object();
 
-        private MidiDevicesSessionHandle _sessionHandle;
+        private Thread _thread;
+        private bool _isThreadRunning;
+
+        private HashSet<InputDevice> _inputDevices;
+        private HashSet<OutputDevice> _outputDevices;
 
         #endregion
 
@@ -50,7 +57,8 @@ namespace Melanchall.DryWetMidi.Multimedia
         {
             get
             {
-                if (!LibraryConfiguration.IsDevicesWatcherApiAvailable())
+                // TODO: better exception type
+                if (LibraryConfiguration.GetDevicesWatcherApiType() == DevicesWatcherApiType.None)
                     throw new PlatformNotSupportedException("Devices watcher API is not supported on the current operating system.");
 
                 if (_instance == null)
@@ -59,18 +67,36 @@ namespace Melanchall.DryWetMidi.Multimedia
                     {
                         if (_instance == null)
                         {
-                            _instance = new DevicesWatcher
+                            try
                             {
-                                _sessionHandle = MidiDevicesSession.GetSessionHandle()
-                            };
+                                var sessionHandle = MidiDevicesSession.GetSessionHandle();
+                                _instance = new DevicesWatcher();
 
-                            MidiDevicesSession.InputDeviceAdded += _instance.OnInputDeviceAdded;
-                            MidiDevicesSession.InputDeviceRemoved += _instance.OnInputDeviceRemoved;
-                            MidiDevicesSession.OutputDeviceAdded += _instance.OnOutputDeviceAdded;
-                            MidiDevicesSession.OutputDeviceRemoved += _instance.OnOutputDeviceRemoved;
+                                var subscribeToSessionEvents = true;
 
-                            AppDomain.CurrentDomain.DomainUnload += OnDomainUnloadOrExit;
-                            AppDomain.CurrentDomain.ProcessExit += OnDomainUnloadOrExit;
+                                if (CommonApi.Api_GetApiType() == CommonApi.API_TYPE.API_TYPE_WIN &&
+                                    (LibraryConfiguration.GetDevicesWatcherApiType() == DevicesWatcherApiType.DevicesPolling || !LibraryConfiguration.UseWindowsMidiServices))
+                                {
+                                    subscribeToSessionEvents = false;
+                                    _instance.StartPolling();
+                                }
+
+                                if (subscribeToSessionEvents)
+                                {
+                                    MidiDevicesSession.InputDeviceAdded += _instance.OnInputDeviceAdded;
+                                    MidiDevicesSession.InputDeviceRemoved += _instance.OnInputDeviceRemoved;
+                                    MidiDevicesSession.OutputDeviceAdded += _instance.OnOutputDeviceAdded;
+                                    MidiDevicesSession.OutputDeviceRemoved += _instance.OnOutputDeviceRemoved;
+                                }
+
+                                AppDomain.CurrentDomain.DomainUnload += OnDomainUnloadOrExit;
+                                AppDomain.CurrentDomain.ProcessExit += OnDomainUnloadOrExit;
+                            }
+                            catch (Exception ex)
+                            {
+                                LibraryConfiguration.OnLibraryActivityMessageReceived(null, $"Devices watcher initialization thrown an exception:{Environment.NewLine}{ex}");
+                                throw;
+                            }
                         }
                     }
                 }
@@ -91,15 +117,102 @@ namespace Melanchall.DryWetMidi.Multimedia
                 {
                     if (_instance != null)
                     {
-                        _instance._sessionHandle = null;
+                        _instance._isThreadRunning = false;
 
-                        MidiDevicesSession.InputDeviceAdded -= _instance.OnInputDeviceAdded;
-                        MidiDevicesSession.InputDeviceRemoved -= _instance.OnInputDeviceRemoved;
-                        MidiDevicesSession.OutputDeviceAdded -= _instance.OnOutputDeviceAdded;
-                        MidiDevicesSession.OutputDeviceRemoved -= _instance.OnOutputDeviceRemoved;
+                        if (_instance._thread != null)
+                        {
+                            foreach (var inputDevice in _instance._inputDevices)
+                            {
+                                inputDevice.Dispose();
+                            }
+
+                            foreach (var outputDevice in _instance._outputDevices)
+                            {
+                                outputDevice.Dispose();
+                            }
+                        }
+
+                        if (_instance._thread == null)
+                        {
+                            MidiDevicesSession.InputDeviceAdded -= _instance.OnInputDeviceAdded;
+                            MidiDevicesSession.InputDeviceRemoved -= _instance.OnInputDeviceRemoved;
+                            MidiDevicesSession.OutputDeviceAdded -= _instance.OnOutputDeviceAdded;
+                            MidiDevicesSession.OutputDeviceRemoved -= _instance.OnOutputDeviceRemoved;
+                        }
                     }
                 }
             }
+        }
+
+        private void StartPolling()
+        {
+            _inputDevices = new HashSet<InputDevice>(DevicesManager.Instance.GetAllInputDevices());
+            _outputDevices = new HashSet<OutputDevice>(DevicesManager.Instance.GetAllOutputDevices());
+
+            _thread = new Thread(() =>
+            {
+                while (_isThreadRunning)
+                {
+                    try
+                    {
+                        var devicesToDispose = new HashSet<MidiDevice>();
+
+                        var actualInputDevices = DevicesManager.Instance.GetAllInputDevices();
+                        var currentOutputDevices = DevicesManager.Instance.GetAllOutputDevices();
+
+                        foreach (var inputDevice in actualInputDevices)
+                        {
+                            if (_inputDevices.Add(inputDevice))
+                                DeviceAdded?.Invoke(this, new DeviceAddedRemovedEventArgs(DevicesManager.CloneInputDevice(inputDevice, MidiDevice.CreationContext.AddedDevice)));
+                            else
+                                devicesToDispose.Add(inputDevice);
+                        }
+
+                        foreach (var inputDevice in _inputDevices.ToArray())
+                        {
+                            if (!actualInputDevices.Contains(inputDevice))
+                            {
+                                _inputDevices.Remove(inputDevice);
+                                DeviceRemoved?.Invoke(this, new DeviceAddedRemovedEventArgs(DevicesManager.CloneInputDevice(inputDevice, MidiDevice.CreationContext.RemovedDevice)));
+                                devicesToDispose.Add(inputDevice);
+                            }
+                        }
+
+                        foreach (var outputDevice in currentOutputDevices)
+                        {
+                            if (_outputDevices.Add(outputDevice))
+                                DeviceAdded?.Invoke(this, new DeviceAddedRemovedEventArgs(DevicesManager.CloneOutputDevice(outputDevice, MidiDevice.CreationContext.AddedDevice)));
+                            else
+                                devicesToDispose.Add(outputDevice);
+                        }
+
+                        foreach (var outputDevice in _outputDevices.ToArray())
+                        {
+                            if (!currentOutputDevices.Contains(outputDevice))
+                            {
+                                _outputDevices.Remove(outputDevice);
+                                DeviceRemoved?.Invoke(this, new DeviceAddedRemovedEventArgs(DevicesManager.CloneOutputDevice(outputDevice, MidiDevice.CreationContext.RemovedDevice)));
+                                devicesToDispose.Add(outputDevice);
+                            }
+                        }
+
+                        foreach (var device in devicesToDispose)
+                        {
+                            device.Dispose();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        LibraryConfiguration.OnLibraryActivityMessageReceived(this, $"Devices watcher polling loop iteration thrown an exception:{Environment.NewLine}{ex}");
+                    }
+
+                    Thread.Sleep(1000);
+                }
+            });
+
+            _thread.IsBackground = true;
+            _isThreadRunning = true;
+            _thread.Start();
         }
 
         private void OnInputDeviceAdded(object sender, IntPtr info)

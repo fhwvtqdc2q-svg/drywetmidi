@@ -11,9 +11,7 @@ namespace Melanchall.DryWetMidi.Configuration
     {
         #region Events
 
-#if !NATIVELESS
-        public static event EventHandler<NativeApiActivityRecordReceivedEventArgs> NativeApiMessageReceived;
-#endif
+        public static event EventHandler<LibraryActivityMessageReceivedEventArgs> LibraryActivityMessageReceived;
 
         #endregion
 
@@ -31,7 +29,7 @@ namespace Melanchall.DryWetMidi.Configuration
         static LibraryConfiguration()
         {
 #if !NATIVELESS
-            MidiConfiguration.NativeApiActivityRecord += OnNativeApiMessageReceived;
+            MidiConfiguration.NativeApiMessageReceived += OnLibraryActivityMessageReceived;
 #endif
         }
 
@@ -40,6 +38,8 @@ namespace Melanchall.DryWetMidi.Configuration
         #region Properties
 
 #if !NATIVELESS
+
+        // TODO: maybe extract to initializer
         public static bool UseWindowsMidiServices
         {
             get => MidiConfiguration.UseWindowsMidiServices;
@@ -51,53 +51,42 @@ namespace Melanchall.DryWetMidi.Configuration
 
         #region Methods
 
-        public static bool IsDevicesWatcherApiAvailable()
+#if !NATIVELESS
+        public static DevicesWatcherApiType GetDevicesWatcherApiType()
         {
-#if NATIVELESS
-            return false;
-#else
             if (!NativeApiUtilities.IsOsSupported())
-                return false;
+                return DevicesWatcherApiType.None;
 
-            return IsDevicesWatcherApiAvailable(MidiConfiguration.GetConfigurationHandle());
-#endif
+            if (MidiConfigurationApi.Api_IsDevicesWatcherApiAvailable(MidiConfiguration.GetConfigurationHandle()))
+                return DevicesWatcherApiType.Native;
+
+            return DevicesWatcherApiType.DevicesPolling;
         }
 
         public static bool IsDevicesMultiClientAccessAvailable()
         {
-#if NATIVELESS
-            return false;
-#else
             if (!NativeApiUtilities.IsOsSupported())
                 return false;
 
-            return IsDevicesWatcherApiAvailable(MidiConfiguration.GetConfigurationHandle());
-#endif
+            return IsAdvancedNativeApiAvailable();
         }
 
         public static bool IsParentDeviceApiAvailable()
         {
-#if NATIVELESS
-            return false;
-#else
             if (!NativeApiUtilities.IsOsSupported())
                 return false;
 
-            return IsParentDeviceApiAvailable(MidiConfiguration.GetConfigurationHandle());
-#endif
+            return IsAdvancedNativeApiAvailable();
         }
 
         public static bool IsVirtualDeviceApiAvailable()
         {
-#if NATIVELESS
-            return false;
-#else
             if (!NativeApiUtilities.IsOsSupported())
                 return false;
 
-            return IsVirtualDeviceApiAvailable(MidiConfiguration.GetConfigurationHandle());
-#endif
+            return MidiConfigurationApi.Api_IsVirtualDeviceApiAvailable(MidiConfiguration.GetConfigurationHandle());
         }
+#endif
 
         public static string GetConfigurationSummary()
         {
@@ -112,46 +101,30 @@ namespace Melanchall.DryWetMidi.Configuration
             resultLines.Add("This is the nativeless version");
 #else
             AddNativeBackendInfo(resultLines);
-#endif
 
-            var capabilities = new Dictionary<string, bool>
+            var capabilities = new Dictionary<string, object>
             {
-                ["devices watcher API"] = IsDevicesWatcherApiAvailable(),
+                ["devices watcher API"] = GetDevicesWatcherApiType(),
                 ["parent device API"] = IsParentDeviceApiAvailable(),
                 ["virtual device API"] = IsVirtualDeviceApiAvailable(),
                 ["devices multi-client access"] = IsDevicesMultiClientAccessAvailable(),
             };
 
             resultLines.Add("Capabilities:");
-            resultLines.AddRange(capabilities.Select(kv => $"- {kv.Key}: {(kv.Value ? "available" : "not available")}"));
+            resultLines.AddRange(capabilities.Select(kv => $"- {kv.Key}: {kv.Value}"));
+#endif
 
             return string.Join(Environment.NewLine, resultLines).Trim();
         }
 
+        internal static void OnLibraryActivityMessageReceived(object sender, string text)
+        {
+            var eventArgs = new LibraryActivityMessageReceivedEventArgs(text);
+            LibraryActivityMessageReceived?.Invoke(null, eventArgs);
+        }
+
 #if !NATIVELESS
-        internal static bool IsDevicesWatcherApiAvailable(MidiConfigurationHandle configurationHandle)
-        {
-            if (!NativeApiUtilities.IsOsSupported())
-                return false;
-
-            return MidiConfigurationApi.Api_IsDevicesWatcherApiAvailable(configurationHandle);
-        }
-
-        internal static bool IsDevicesMultiClientAccessAvailable(MidiConfigurationHandle configurationHandle) =>
-            IsAdvancedApiAvailable();
-
-        internal static bool IsParentDeviceApiAvailable(MidiConfigurationHandle configurationHandle) =>
-            IsAdvancedApiAvailable();
-
-        internal static bool IsVirtualDeviceApiAvailable(MidiConfigurationHandle configurationHandle)
-        {
-            if (!NativeApiUtilities.IsOsSupported())
-                return false;
-
-            return MidiConfigurationApi.Api_IsVirtualDeviceApiAvailable(configurationHandle);
-        }
-
-        internal static bool IsAdvancedApiAvailable()
+        internal static bool IsAdvancedNativeApiAvailable()
         {
             if (!NativeApiUtilities.IsOsSupported())
                 return false;
@@ -160,12 +133,6 @@ namespace Melanchall.DryWetMidi.Configuration
                 return UseWindowsMidiServices && AreWindowsMidiServicesAvailable(out _, out _, out _, out _, out _);
 
             return true;
-        }
-
-        private static void OnNativeApiMessageReceived(object sender, string text)
-        {
-            var eventArgs = new NativeApiActivityRecordReceivedEventArgs(text);
-            NativeApiMessageReceived?.Invoke(null, eventArgs);
         }
 
         private static void AddNativeBackendInfo(List<string> resultLines)

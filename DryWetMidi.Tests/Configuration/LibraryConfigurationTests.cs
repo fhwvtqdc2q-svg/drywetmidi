@@ -33,7 +33,7 @@ namespace Melanchall.DryWetMidi.Tests.Configuration
                 LibraryConfiguration.UseWindowsMidiServices = useWms;
 
                 ClassicAssert.AreEqual(useWms, LibraryConfiguration.IsDevicesMultiClientAccessAvailable(), "Invalid devices multi-client access availability.");
-                ClassicAssert.AreEqual(useWms, LibraryConfiguration.IsDevicesWatcherApiAvailable(), "Invalid devices watcher API availability.");
+                ClassicAssert.AreEqual(useWms ? DevicesWatcherApiType.Native : DevicesWatcherApiType.DevicesPolling, LibraryConfiguration.GetDevicesWatcherApiType(), "Invalid devices watcher API type.");
                 ClassicAssert.AreEqual(useWms, LibraryConfiguration.IsParentDeviceApiAvailable(), "Invalid parent device API availability.");
                 ClassicAssert.AreEqual(useWms, LibraryConfiguration.IsVirtualDeviceApiAvailable(), "Invalid virtual device API availability.");
             }
@@ -55,9 +55,39 @@ namespace Melanchall.DryWetMidi.Tests.Configuration
         [NativeApiRequired]
         [AdvancedApiRequired]
         [Test]
-        public void IsDevicesWatcherApiAvailable()
+        public void IsDevicesWatcherApiAvailable_Native()
         {
-            ClassicAssert.IsTrue(LibraryConfiguration.IsDevicesWatcherApiAvailable(), "Invalid devices watcher API availability.");
+            ClassicAssert.AreEqual(DevicesWatcherApiType.Native, LibraryConfiguration.GetDevicesWatcherApiType(), "Invalid devices watcher API type.");
+        }
+
+        [NativeApiRequired]
+        [AdvancedApiRequired(false)]
+        [WinOnly]
+        [Test]
+        public void IsDevicesWatcherApiAvailable_DevicesPolling()
+        {
+            ClassicAssert.AreEqual(DevicesWatcherApiType.DevicesPolling, LibraryConfiguration.GetDevicesWatcherApiType(), "Invalid devices watcher API type.");
+        }
+
+        [NativeApiRequired]
+        [AdvancedApiRequired]
+        [WinOnly]
+        [Test]
+        public void IsDevicesWatcherApiAvailable_DevicesPolling_NonWms()
+        {
+            MidiConfiguration.ResetHandle();
+
+            try
+            {
+                LibraryConfiguration.UseWindowsMidiServices = false;
+                ClassicAssert.AreEqual(DevicesWatcherApiType.DevicesPolling, LibraryConfiguration.GetDevicesWatcherApiType(), "Invalid devices watcher API type.");
+
+            }
+            finally
+            {
+                MidiConfiguration.ResetHandle();
+                LibraryConfiguration.UseWindowsMidiServices = true;
+            }
         }
 
         [NativeApiRequired]
@@ -82,7 +112,7 @@ namespace Melanchall.DryWetMidi.Tests.Configuration
         {
             var message = string.Empty;
 
-            LibraryConfiguration.NativeApiMessageReceived += (_, args) => message = args.Message;
+            LibraryConfiguration.LibraryActivityMessageReceived += (_, args) => message = args.Message;
 
             var configurationHandle = MidiConfiguration.GetConfigurationHandle();
             MidiConfigurationApi.Api_CheckNativeApiActivityCallback(configurationHandle);
@@ -100,7 +130,7 @@ namespace Melanchall.DryWetMidi.Tests.Configuration
         {
             var message = string.Empty;
 
-            LibraryConfiguration.NativeApiMessageReceived += (_, args) => message = args.Message;
+            LibraryConfiguration.LibraryActivityMessageReceived += (_, args) => message = args.Message;
 
             var configurationHandle = MidiConfiguration.GetConfigurationHandle();
             MidiConfigurationApi.Api_CheckWinRtErrorHandling_Win(configurationHandle);
@@ -118,7 +148,7 @@ namespace Melanchall.DryWetMidi.Tests.Configuration
         {
             var message = string.Empty;
 
-            LibraryConfiguration.NativeApiMessageReceived += (_, args) => message = args.Message;
+            LibraryConfiguration.LibraryActivityMessageReceived += (_, args) => message = args.Message;
 
             var configurationHandle = MidiConfiguration.GetConfigurationHandle();
             MidiConfigurationApi.Api_CheckStdExceptionHandling_Win(configurationHandle);

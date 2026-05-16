@@ -11,7 +11,7 @@ namespace Melanchall.DryWetMidi.Tests.Attributes
     {
         public void ApplyToTest(Test test)
         {
-            if (!LibraryConfiguration.IsDevicesWatcherApiAvailable())
+            if (LibraryConfiguration.GetDevicesWatcherApiType() == DevicesWatcherApiType.None)
             {
                 test.RunState = RunState.Skipped;
                 test.Properties.Set(PropertyNames.SkipReason, "Devices watcher API is not supported on the current operating system.");

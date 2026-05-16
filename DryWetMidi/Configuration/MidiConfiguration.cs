@@ -8,7 +8,7 @@ namespace Melanchall.DryWetMidi.Configuration
     {
         #region Events
 
-        internal static event EventHandler<string> NativeApiActivityRecord;
+        internal static event EventHandler<string> NativeApiMessageReceived;
 
         #endregion
 
@@ -97,7 +97,7 @@ namespace Melanchall.DryWetMidi.Configuration
         private static void NativeApiActivityCallback(IntPtr record)
         {
             var text = NativeApi.GetStringFromPointer(record);
-            NativeApiActivityRecord?.Invoke(null, text);
+            NativeApiMessageReceived?.Invoke(null, text);
         }
 
         #endregion

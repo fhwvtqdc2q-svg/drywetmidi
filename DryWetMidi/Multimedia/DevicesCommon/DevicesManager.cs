@@ -43,6 +43,7 @@ namespace Melanchall.DryWetMidi.Multimedia
                     {
                         if (_instance == null)
                         {
+                            // TODO: tray/ctach all singletons initializations and write message
                             _instance = new DevicesManager();
 
                             var sessionHandle = MidiDevicesSession.GetSessionHandle();
@@ -90,7 +91,7 @@ namespace Melanchall.DryWetMidi.Multimedia
             {
                 lock (_inputDevicesLock)
                 {
-                    return _inputDevices.Select(CloneInputDevice).ToArray();
+                    return _inputDevices.Select(d => CloneInputDevice(d)).ToArray();
                 }
             }
 
@@ -103,7 +104,7 @@ namespace Melanchall.DryWetMidi.Multimedia
             {
                 lock (_outputDevicesLock)
                 {
-                    return _outputDevices.Select(CloneOutputDevice).ToArray();
+                    return _outputDevices.Select(d => CloneOutputDevice(d)).ToArray();
                 }
             }
 
@@ -159,16 +160,16 @@ namespace Melanchall.DryWetMidi.Multimedia
             }
         }
 
-        private InputDevice CloneInputDevice(InputDevice inputDevice)
+        public static InputDevice CloneInputDevice(InputDevice inputDevice, MidiDevice.CreationContext? context = null)
         {
             InputDeviceApi.Api_CloneInputDeviceInfo(inputDevice.Info.DangerousGetHandle(), out var clonedInfo);
-            return new InputDevice(clonedInfo, inputDevice.Context);
+            return new InputDevice(clonedInfo, context ?? inputDevice.Context);
         }
 
-        private OutputDevice CloneOutputDevice(OutputDevice outputDevice)
+        public static OutputDevice CloneOutputDevice(OutputDevice outputDevice, MidiDevice.CreationContext? context = null)
         {
             OutputDeviceApi.Api_CloneOutputDeviceInfo(outputDevice.Info.DangerousGetHandle(), out var clonedInfo);
-            return new OutputDevice(clonedInfo, outputDevice.Context);
+            return new OutputDevice(clonedInfo, context ?? outputDevice.Context);
         }
 
         private ICollection<InputDevice> GetAllInputDevicesInternal()
