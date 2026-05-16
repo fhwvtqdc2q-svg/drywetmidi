@@ -111,34 +111,47 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         private static void OnDomainUnloadOrExit(object sender, EventArgs e)
         {
-            if (_instance != null)
+            if (_instance == null)
+                return;
+
+            Thread threadToJoin = null;
+
+            lock (_lockObject)
             {
-                lock (_lockObject)
+                if (_instance != null)
                 {
-                    if (_instance != null)
+                    _instance._isThreadRunning = false;
+
+                    if (_instance._thread != null)
                     {
-                        _instance._isThreadRunning = false;
+                        _instance._thread.Interrupt();
+                        threadToJoin = _instance._thread;
+                    }
 
-                        if (_instance._thread != null)
-                        {
-                            foreach (var inputDevice in _instance._inputDevices)
-                            {
-                                inputDevice.Dispose();
-                            }
+                    if (_instance._thread == null)
+                    {
+                        MidiDevicesSession.InputDeviceAdded -= _instance.OnInputDeviceAdded;
+                        MidiDevicesSession.InputDeviceRemoved -= _instance.OnInputDeviceRemoved;
+                        MidiDevicesSession.OutputDeviceAdded -= _instance.OnOutputDeviceAdded;
+                        MidiDevicesSession.OutputDeviceRemoved -= _instance.OnOutputDeviceRemoved;
+                    }
+                }
+            }
 
-                            foreach (var outputDevice in _instance._outputDevices)
-                            {
-                                outputDevice.Dispose();
-                            }
-                        }
+            threadToJoin?.Join();
 
-                        if (_instance._thread == null)
-                        {
-                            MidiDevicesSession.InputDeviceAdded -= _instance.OnInputDeviceAdded;
-                            MidiDevicesSession.InputDeviceRemoved -= _instance.OnInputDeviceRemoved;
-                            MidiDevicesSession.OutputDeviceAdded -= _instance.OnOutputDeviceAdded;
-                            MidiDevicesSession.OutputDeviceRemoved -= _instance.OnOutputDeviceRemoved;
-                        }
+            lock (_lockObject)
+            {
+                if (_instance?._thread != null)
+                {
+                    foreach (var inputDevice in _instance._inputDevices)
+                    {
+                        inputDevice.Dispose();
+                    }
+
+                    foreach (var outputDevice in _instance._outputDevices)
+                    {
+                        outputDevice.Dispose();
                     }
                 }
             }
@@ -201,12 +214,23 @@ namespace Melanchall.DryWetMidi.Multimedia
                             device.Dispose();
                         }
                     }
+                    catch (ThreadInterruptedException)
+                    {
+                        return;
+                    }
                     catch (Exception ex)
                     {
                         LibraryConfiguration.OnLibraryActivityMessageReceived(this, $"Devices watcher polling loop iteration thrown an exception:{Environment.NewLine}{ex}");
                     }
 
-                    Thread.Sleep(1000);
+                    try
+                    {
+                        Thread.Sleep(1000);
+                    }
+                    catch (ThreadInterruptedException)
+                    {
+                        return;
+                    }
                 }
             });
 
