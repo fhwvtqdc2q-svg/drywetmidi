@@ -110,17 +110,43 @@ namespace Melanchall.DryWetMidi.Core
         {
             ThrowIfArgument.IsNull(nameof(bytes), bytes);
 
-            WriteBytes(bytes, 0, bytes.Length);
+            WriteBytes((ReadOnlySpan<byte>)bytes);
         }
 
         public void WriteBytes(byte[] bytes, int offset, int length)
         {
+            ThrowIfArgument.IsNull(nameof(bytes), bytes);
             if (_useBuffering)
-                WriteBytesWithBuffering(bytes, offset, length);
+                WriteBytesWithBuffering(new ReadOnlySpan<byte>(bytes, offset, length));
             else
                 _stream.Write(bytes, offset, length);
 
             _length += length;
+        }
+
+        /// <summary>
+        /// Writes a sequence of bytes to the underlying stream.
+        /// </summary>
+        /// <param name="bytes">Sequence of bytes containing the data to write.</param>
+        /// <exception cref="ObjectDisposedException">Method was called after the writer was disposed.</exception>
+        /// <exception cref="IOException">An I/O error occurred on the underlying stream.</exception>
+        public void WriteBytes(ReadOnlySpan<byte> bytes)
+        {
+            if (_useBuffering)
+            {
+                WriteBytesWithBuffering(bytes);
+            }
+            else
+            {
+#if NETSTANDARD2_0
+                var data = bytes.ToArray();
+                _stream.Write(data, 0, data.Length);
+#else
+                _stream.Write(bytes);
+#endif
+            }
+
+            _length += bytes.Length;
         }
 
         /// <summary>
@@ -262,25 +288,18 @@ namespace Melanchall.DryWetMidi.Core
             _bufferPosition = 0;
         }
 
-        private void WriteBytesWithBuffering(byte[] bytes, int offset, int length)
+        private void WriteBytesWithBuffering(ReadOnlySpan<byte> bytes)
         {
-            if (_bufferPosition + length <= _buffer.Length)
+            while (!bytes.IsEmpty)
             {
-                WriteBytesToBuffer(bytes, offset, length);
-            }
-            else
-            {
-                var firstBytesCount = _buffer.Length - _bufferPosition;
-                WriteBytesToBuffer(bytes, offset, firstBytesCount);
-                FlushBuffer();
-                WriteBytesWithBuffering(bytes, offset + firstBytesCount, length - firstBytesCount);
-            }
-        }
+                if (_bufferPosition == _buffer.Length)
+                    FlushBuffer();
 
-        private void WriteBytesToBuffer(byte[] bytes, int offset, int length)
-        {
-            Buffer.BlockCopy(bytes, offset, _buffer, _bufferPosition, length);
-            _bufferPosition += length;
+                var bytesToCopy = Math.Min(_buffer.Length - _bufferPosition, bytes.Length);
+                bytes.Slice(0, bytesToCopy).CopyTo(_buffer.AsSpan(_bufferPosition, bytesToCopy));
+                _bufferPosition += bytesToCopy;
+                bytes = bytes.Slice(bytesToCopy);
+            }
         }
 
         #endregion
