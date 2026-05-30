@@ -239,7 +239,7 @@ namespace Melanchall.DryWetMidi.Core
         private byte[] GetBytes(int minSize)
         {
             var buffer = _dataBytesStream.GetBuffer();
-            var dataSize = (int)_dataBytesStream.Position;
+            var dataSize = checked((int)_dataBytesStream.Position);
             var result = new byte[Math.Max(dataSize, minSize)];
             buffer.AsSpan(0, dataSize).CopyTo(result);
 
