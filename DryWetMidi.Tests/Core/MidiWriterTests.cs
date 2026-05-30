@@ -17,9 +17,9 @@ namespace Melanchall.DryWetMidi.Tests.Core
             using (var stream = new MemoryStream())
             using (var writer = new MidiWriter(stream, new WriterSettings { UseBuffering = false }))
             {
-                var data = stackalloc byte[] { 0x01, 0x22, 0x33, 0x44 };
+                Span<byte> data = stackalloc byte[] { 0x01, 0x22, 0x33, 0x44 };
 
-                writer.WriteBytes(new ReadOnlySpan<byte>(data, 1, 2));
+                writer.WriteBytes(data.Slice(1, 2));
 
                 CollectionAssert.AreEqual(new byte[] { 0x22, 0x33 }, stream.ToArray());
                 Assert.That(writer.Length, Is.EqualTo(2));
@@ -32,7 +32,7 @@ namespace Melanchall.DryWetMidi.Tests.Core
             using (var stream = new MemoryStream())
             {
                 var writer = new MidiWriter(stream, new WriterSettings { UseBuffering = true, BufferSize = 2 });
-                var data = stackalloc byte[] { 0x41, 0x52, 0x63, 0x74, 0x85 };
+                Span<byte> data = stackalloc byte[] { 0x41, 0x52, 0x63, 0x74, 0x85 };
 
                 writer.WriteBytes(data);
                 Assert.That(writer.Length, Is.EqualTo(5));
