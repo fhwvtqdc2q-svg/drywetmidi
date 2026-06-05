@@ -1884,7 +1884,7 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
                 break;
             }
 
-            delete outputDeviceInfo;
+            DeleteOutputEndpointInfo(outputDeviceInfo);
         }
 
         try
@@ -2343,26 +2343,6 @@ API_EXPORT VIRTUAL_OPENRESULT API_CALL OpenVirtualDevice_Win(
     try
     {
         winrt::hstring uniqueId = winrt::to_hstring(winrt::Windows::Foundation::GuidHelper::CreateNewGuid());
-
-        try
-        {
-            while (basicLoopback::MidiBasicLoopbackEndpointManager::DoesLoopbackExist(uniqueId));
-            {
-                uniqueId = winrt::to_hstring(winrt::Windows::Foundation::GuidHelper::CreateNewGuid());
-            }
-        }
-        catch (const winrt::hresult_error& e)
-        {
-            configuration->activityCallback(FormatError(e, L"Regenerate unique ID for virtual device"));
-        }
-        catch (const std::exception& e)
-        {
-            configuration->activityCallback(FormatError(e, L"Regenerate unique ID for virtual device"));
-        }
-        catch (...)
-        {
-            configuration->activityCallback(L"Failed to regenerate unique ID for virtual device");
-        }
 
         virtualDeviceInfo->associationId = winrt::Windows::Foundation::GuidHelper::CreateNewGuid();
 

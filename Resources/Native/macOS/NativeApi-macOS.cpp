@@ -1307,11 +1307,12 @@ API_EXPORT char IsOutputEndpointPropertySupported(OUT_PROPERTY property)
  Virtual device
  ================================ */
 
-struct VirtualDeviceInfo : EndpointInfoBase
+struct VirtualDeviceInfo
 {
     InputEndpointInfo* inputDeviceInfo;
     OutputEndpointInfo* outputDeviceInfo;
     const char* name;
+    bool isMuted = false;
 };
 
 API_EXPORT VIRTUAL_OPENRESULT OpenVirtualDevice_Mac(
@@ -1370,7 +1371,7 @@ API_EXPORT VIRTUAL_OPENRESULT OpenVirtualDevice_Mac(
     }
     
     MIDIEndpointRef destinationRef;
-    status = MIDIDestinationCreate(sessionHandle->clientRef, nameRef2, callback, inputDeviceInfo, &destinationRef);
+    status = MIDIDestinationCreate(sessionHandle->clientRef, nameRef2, callback, virtualDeviceInfo, &destinationRef);
     CFRelease(nameRef2);
     
     if (status != noErr)
@@ -1431,9 +1432,6 @@ API_EXPORT VIRTUAL_CLOSERESULT CloseVirtualDevice(VirtualDeviceInfo* info, int* 
         return VIRTUAL_CLOSERESULT_DISPOSEDESTINATION_UNKNOWNERROR;
     }
     
-    // TODO: check
-    // delete info->inputDeviceInfo;
-    // delete info->outputDeviceInfo;
     delete info;
     
     return VIRTUAL_CLOSERESULT_OK;
@@ -1443,9 +1441,11 @@ API_EXPORT VIRTUAL_SENDBACKRESULT SendDataBackFromVirtualDevice(const MIDIPacket
 {
     *errorCode = 0;
 
-    InputEndpointInfo* inputDeviceInfo = static_cast<InputEndpointInfo*>(readProcRefCon);
+    VirtualDeviceInfo* virtualDeviceInfo = static_cast<VirtualDeviceInfo*>(readProcRefCon);
+    if (virtualDeviceInfo->isMuted)
+        return VIRTUAL_SENDBACKRESULT_OK;
     
-    OSStatus status = MIDIReceived(inputDeviceInfo->endpointRef, pktlist);
+    OSStatus status = MIDIReceived(virtualDeviceInfo->inputDeviceInfo->endpointRef, pktlist);
     if (status != noErr)
     {
         *errorCode = status;
@@ -1480,7 +1480,7 @@ API_EXPORT VIRTUAL_MUTERESULT MuteVirtualDevice(
     VirtualDeviceInfo* info,
     Configuration* configuration)
 {
-    // TODO
+    info->isMuted = true;
 
     return VIRTUAL_MUTERESULT_OK;
 }
@@ -1489,7 +1489,7 @@ API_EXPORT VIRTUAL_UNMUTERESULT UnmuteVirtualDevice(
     VirtualDeviceInfo* info,
     Configuration* configuration)
 {
-    // TODO
+    info->isMuted = false;
 
     return VIRTUAL_UNMUTERESULT_OK;
 }

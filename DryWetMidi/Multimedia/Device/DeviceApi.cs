@@ -61,8 +61,6 @@ namespace Melanchall.DryWetMidi.Multimedia
             manufacturer = null;
             model = null;
 
-            var result = DEVCOMMON_GETPARENTDEVICEINFORESULT.DEVCOMMON_GETPARENTDEVICEINFORESULT_OK;
-
             var apiType = CommonApi.Api_GetApiType();
             Func<IntPtr, MidiConfigurationHandle, (DEVCOMMON_GETPARENTDEVICEINFORESULT, string, IntPtr, IntPtr, IntPtr, int)> getInfo = apiType switch
             {
@@ -72,15 +70,14 @@ namespace Melanchall.DryWetMidi.Multimedia
             };
 
             var (getInfoResult, idValue, namePointer, manufacturerPointer, modelPointer, errorCode) = getInfo(info, configuration);
-
-            NativeApiUtilities.HandleEndpointNativeApiResult(result, errorCode);
+            NativeApiUtilities.HandleEndpointNativeApiResult(getInfoResult, errorCode);
 
             id = idValue;
             name = NativeApi.GetStringFromPointer(namePointer);
             manufacturer = NativeApi.GetStringFromPointer(manufacturerPointer);
             model = NativeApi.GetStringFromPointer(modelPointer);
 
-            return result == DEVCOMMON_GETPARENTDEVICEINFORESULT.DEVCOMMON_GETPARENTDEVICEINFORESULT_OK;
+            return getInfoResult == DEVCOMMON_GETPARENTDEVICEINFORESULT.DEVCOMMON_GETPARENTDEVICEINFORESULT_OK;
         }
 
         private static (DEVCOMMON_GETPARENTDEVICEINFORESULT, string, IntPtr, IntPtr, IntPtr, int) GetParentDeviceInfo_Win(IntPtr info, MidiConfigurationHandle configuration)
