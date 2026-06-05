@@ -1339,8 +1339,6 @@ API_EXPORT VIRTUAL_OPENRESULT OpenVirtualDevice_Mac(
     OSStatus status = MIDISourceCreate(sessionHandle->clientRef, nameRef, &sourceRef);
     CFRelease(nameRef);
 
-    virtualDeviceInfo->endpointRef = sourceRef;
-    
     if (status != noErr)
     {
         delete virtualDeviceInfo;
