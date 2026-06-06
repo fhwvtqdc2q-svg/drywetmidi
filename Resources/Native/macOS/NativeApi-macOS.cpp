@@ -113,6 +113,7 @@ struct TickGeneratorSessionHandle
     CFRunLoopRef runLoopRef;
     TGSESSION_OPENRESULT threadStartResult;
     int threadStartError;
+    CFRunLoopTimerRef timerRef;
 };
 
 struct TickGeneratorInfo
@@ -138,6 +139,8 @@ void* TickGeneratorSessionThreadRoutine(void* data)
         0,
         SessionCallback,
         &context);
+
+    sessionHandle->timerRef = timerRef;
 
     CFRunLoopRef runLoopRef = CFRunLoopGetCurrent();
     CFRunLoopAddTimer(runLoopRef, timerRef, kCFRunLoopDefaultMode);
@@ -231,6 +234,9 @@ API_EXPORT TGSESSION_CLOSERESULT CloseTickGeneratorSession(void* handle, int* er
     *errorCode = 0;
 
     TickGeneratorSessionHandle* sessionHandle = static_cast<TickGeneratorSessionHandle*>(handle);
+
+    // CFRunLoopRemoveTimer(sessionHandle->runLoopRef, sessionHandle->timerRef, kCFRunLoopDefaultMode);
+    // CFRelease(sessionHandle->timerRef);
 
     if (sessionHandle->sessionClosed.exchange(1) == 1 || sessionHandle->runLoopRef == nullptr)
         return SESSION_CLOSERESULT_OK;
@@ -685,9 +691,9 @@ void* ThreadProc(void* data)
         return nullptr;
     }
 
-    CFRelease(nameRef);
-
     sessionHandle->clientCreationStatus = MIDIClientCreate(nameRef, NotifyProc, data, &sessionHandle->clientRef);
+    CFRelease(nameRef);
+    
     sessionHandle->clientCreated.store(1);
     
     CFRunLoopRun();
@@ -724,11 +730,11 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
         return SESSION_OPENRESULT_THREADSTARTERROR;
     }
 
-    //auto startTime = std::chrono::steady_clock::now();
-    //const auto timeoutMs = 5000;
+    auto startTime = std::chrono::steady_clock::now();
+    const auto timeoutMs = 5000;
 
-    while (sessionHandle->clientCreated.load() == 0);
-    /*{
+    while (sessionHandle->clientCreated.load() == 0)
+    {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -741,7 +747,7 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
             delete sessionHandle;
             return SESSION_OPENRESULT_CLIENTCREATIONTIMEOUT;
         }
-    }*/
+    }
 
     if (sessionHandle->clientCreationStatus != noErr)
     {
