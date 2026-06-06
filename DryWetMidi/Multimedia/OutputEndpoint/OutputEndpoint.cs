@@ -40,8 +40,6 @@ namespace Melanchall.DryWetMidi.Multimedia
         private readonly MidiEventToBytesConverter _midiEventToBytesConverter = new MidiEventToBytesConverter(ShortEventBufferSize) { BytesFormat = BytesFormat.Device };
         private readonly BytesToMidiEventConverter _bytesToMidiEventConverter = new BytesToMidiEventConverter { BytesFormat = BytesFormat.Device };
 
-        private OutputEndpointApi.Callback_Win _callback;
-
         private readonly CommonApi.API_TYPE _apiType;
         private readonly int _hashCode;
 
@@ -428,8 +426,7 @@ namespace Melanchall.DryWetMidi.Multimedia
             {
                 case CommonApi.API_TYPE.API_TYPE_WIN:
                     {
-                        _callback = OnMessage;
-                        var result = OutputEndpointApi.Api_OpenDevice_Win(Info.DangerousGetHandle(), sessionHandle, _callback, out rawHandle, out errorCode);
+                        var result = OutputEndpointApi.Api_OpenDevice_Win(Info.DangerousGetHandle(), sessionHandle, out rawHandle, out errorCode);
                         NativeApiUtilities.HandleEndpointNativeApiResult(result, errorCode);
                     }
                     break;
@@ -531,42 +528,6 @@ namespace Melanchall.DryWetMidi.Multimedia
 
             var bytes = _midiEventToBytesConverter.Convert(midiEvent, ShortEventBufferSize);
             return bytes[0] + (bytes[1] << 8) + (bytes[2] << 16);
-        }
-
-        private void OnMessage(IntPtr hMidi, NativeApi.MidiMessage wMsg, IntPtr dwInstance, IntPtr dwParam1, IntPtr dwParam2)
-        {
-            switch (wMsg)
-            {
-                case NativeApi.MidiMessage.MOM_DONE:
-                    OnSysExEventSent(dwParam1);
-                    break;
-            }
-        }
-
-        private void OnSysExEventSent(IntPtr sysExHeaderPointer)
-        {
-            byte[] data = null;
-            IntPtr dataPointer = IntPtr.Zero;
-
-            try
-            {
-                var result = OutputEndpointApi.Api_GetSysExBufferData(Handle.DangerousGetHandle(), sysExHeaderPointer, out dataPointer, out var size, out var errorCode);
-                NativeApiUtilities.HandleEndpointNativeApiResult(result, errorCode);
-
-                data = new byte[size - 1];
-                Marshal.Copy(IntPtr.Add(dataPointer, 1), data, 0, data.Length);
-            }
-            catch (Exception ex)
-            {
-                var exception = new NativeApiException("Failed to parse sent system exclusive event.", ex);
-                exception.Data.Add("Data", data);
-                OnError(exception);
-            }
-            finally
-            {
-                if (dataPointer != IntPtr.Zero)
-                    Marshal.FreeHGlobal(dataPointer);
-            }
         }
 
         private void OnEventSent(MidiEvent midiEvent)

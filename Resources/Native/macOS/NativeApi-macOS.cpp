@@ -3,12 +3,13 @@
 #include <pthread.h>
 #include <mach/mach_time.h>
 #include <mach/mach.h>
-
 #include <atomic>
 #include <vector>
 #include <new>
 #include <cstdint>
 #include <cstring>
+#include <chrono>
+#include <thread>
 
 #include "../Common/NativeApi-Constants.h"
 
@@ -672,14 +673,20 @@ void NotifyProc(const MIDINotification* message, void* refCon)
 void* ThreadProc(void* data)
 {
     SessionHandle* sessionHandle = static_cast<SessionHandle*>(data);
+    sessionHandle->runLoopRef = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
     
     CFStringRef nameRef = CFStringCreateWithCString(kCFAllocatorDefault, sessionHandle->name, kCFStringEncodingUTF8);
+    if (!nameRef)
+    {
+        sessionHandle->clientCreationStatus = 123;
+        sessionHandle->clientCreated.store(1);
+        return nullptr;
+    }
+
+    CFRelease(nameRef);
+
     sessionHandle->clientCreationStatus = MIDIClientCreate(nameRef, NotifyProc, data, &sessionHandle->clientRef);
     sessionHandle->clientCreated.store(1);
-    sessionHandle->runLoopRef = (CFRunLoopRef)CFRetain(CFRunLoopGetCurrent());
-
-    if (nameRef)
-        CFRelease(nameRef);
     
     CFRunLoopRun();
 
@@ -714,8 +721,25 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
         delete sessionHandle;
         return SESSION_OPENRESULT_THREADSTARTERROR;
     }
-    
-    while (sessionHandle->clientCreated.load() == 0) {}
+
+    auto startTime = std::chrono::steady_clock::now();
+    const auto timeoutMs = 5000;
+
+    while (sessionHandle->clientCreated.load() == 0)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
+        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - startTime
+        ).count();
+
+        if (elapsed >= timeoutMs)
+        {
+            pthread_cancel(sessionHandle->thread);
+            delete sessionHandle;
+            return SESSION_OPENRESULT_CLIENTCREATIONTIMEOUT;
+        }
+    }
 
     if (sessionHandle->clientCreationStatus != noErr)
     {
