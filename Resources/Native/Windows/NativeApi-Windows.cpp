@@ -1401,13 +1401,21 @@ API_EXPORT IN_GETALLINFORESULT API_CALL GetInputEndpointsInfo(Configuration* con
 
     if (configuration->useWms && configuration->wmsAvailable && configuration->wmsSdkInitialized)
     {
+        std::vector<InputEndpointInfo*> inputDevicesInfo;
+
+        auto cleanupInputDevices = [&inputDevicesInfo]()
+        {
+            for (auto& info : inputDevicesInfo)
+            {
+                DeleteInputEndpointInfo(info);
+            }
+        };
+
         try
         {
             auto endpoints = midi2::MidiEndpointDeviceInformation::FindAll(
                 midi2::MidiEndpointDeviceInformationSortOrder::Name,
                 midi2::MidiEndpointDeviceInformationFilters::AllStandardEndpoints);
-
-            std::vector<InputEndpointInfo*> inputDevicesInfo;
 
             for (auto const& endpoint : endpoints)
             {
@@ -1420,11 +1428,7 @@ API_EXPORT IN_GETALLINFORESULT API_CALL GetInputEndpointsInfo(Configuration* con
                     auto getInputEndpointInfoResult = GetInputEndpointInfo(port.PortNumber(), endpoint.EndpointDeviceId(), port.PortDeviceId(), &inputDeviceInfo, errorCode);
                     if (getInputEndpointInfoResult != IN_GETINFORESULT_OK)
                     {
-                        for (auto& info : inputDevicesInfo)
-                        {
-                            DeleteInputEndpointInfo(info);
-                        }
-
+                        cleanupInputDevices();
                         return ConvertToGetAllInInfoResult(getInputEndpointInfoResult);
                     }
 
@@ -1447,16 +1451,22 @@ API_EXPORT IN_GETALLINFORESULT API_CALL GetInputEndpointsInfo(Configuration* con
         }
         catch (const winrt::hresult_error& e)
         {
+            cleanupInputDevices();
+
             configuration->activityCallback(FormatError(e, L"Get all input endpoints via WMS"));
             return IN_GETALLINFORESULT_UNKNOWNWMSERROR;
         }
         catch (const std::exception& e)
         {
+            cleanupInputDevices();
+
             configuration->activityCallback(FormatError(e, L"Get all input endpoints via WMS"));
             return IN_GETALLINFORESULT_UNKNOWNWMSERROR;
         }
         catch (...)
         {
+            cleanupInputDevices();
+
             configuration->activityCallback(L"Failed to get all input endpoints via WMS");
             return IN_GETALLINFORESULT_UNKNOWNWMSERROR;
         }
@@ -1879,6 +1889,14 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
     {
         std::vector<OutputEndpointInfo*> outputDevicesInfo;
 
+        auto cleanupOutputDevices = [&outputDevicesInfo]()
+        {
+            for (auto& info : outputDevicesInfo)
+            {
+                DeleteOutputEndpointInfo(info);
+            }
+        };
+
         int initialCount = 0;
         GetOutputEndpointsCount(&initialCount);
 
@@ -1889,11 +1907,7 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
             auto getOutputEndpointInfoResult = GetOutputEndpointInfo(i, &outputDeviceInfo, errorCode);
             if (getOutputEndpointInfoResult != OUT_GETINFORESULT_OK)
             {
-                for (auto& info : outputDevicesInfo)
-                {
-                    DeleteOutputEndpointInfo(info);
-                }
-
+                cleanupOutputDevices();
                 return ConvertToGetAllOutInfoResult(getOutputEndpointInfoResult);
             }
             
@@ -1923,7 +1937,10 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
 
                     auto getOutputEndpointInfoResult = GetOutputEndpointInfo(port.PortNumber(), endpoint.EndpointDeviceId(), port.PortDeviceId(), &outputDeviceInfo, errorCode);
                     if (getOutputEndpointInfoResult != OUT_GETINFORESULT_OK)
+                    {
+                        cleanupOutputDevices();
                         return ConvertToGetAllOutInfoResult(getOutputEndpointInfoResult);
+                    }
 
                     outputDevicesInfo.push_back(outputDeviceInfo);
                 }
@@ -1944,16 +1961,22 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
         }
         catch (const winrt::hresult_error& e)
         {
+            cleanupOutputDevices();
+
             configuration->activityCallback(FormatError(e, L"Get all output endpoints via WMS"));
             return OUT_GETALLINFORESULT_UNKNOWNWMSERROR;
         }
         catch (const std::exception& e)
         {
+            cleanupOutputDevices();
+
             configuration->activityCallback(FormatError(e, L"Get all output endpoints via WMS"));
             return OUT_GETALLINFORESULT_UNKNOWNWMSERROR;
         }
         catch (...)
         {
+            cleanupOutputDevices();
+
             configuration->activityCallback(L"Failed to get all output endpoints via WMS");
             return OUT_GETALLINFORESULT_UNKNOWNWMSERROR;
         }

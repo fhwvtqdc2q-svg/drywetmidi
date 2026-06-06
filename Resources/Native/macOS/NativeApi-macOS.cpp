@@ -33,6 +33,17 @@ API_EXPORT void FreeBuffer(const char* buffer)
     delete[] buffer;
 }
 
+const char* CloneCString(const char* value)
+{
+    if (value == nullptr)
+        return nullptr;
+
+    auto length = std::strlen(value);
+    char* copy = new char[length + 1];
+    std::memcpy(copy, value, length + 1);
+    return copy;
+}
+
 /* ================================
    Configuration
 ================================ */
@@ -304,6 +315,21 @@ struct EndpointInfoBase
     const char* parentDeviceModel = nullptr;
 };
 
+void FreeParentDeviceInfoStrings(EndpointInfoBase* info)
+{
+    if (info == nullptr)
+        return;
+
+    delete[] info->parentDeviceName;
+    delete[] info->parentDeviceManufacturer;
+    delete[] info->parentDeviceModel;
+
+    info->parentDeviceName = nullptr;
+    info->parentDeviceManufacturer = nullptr;
+    info->parentDeviceModel = nullptr;
+    info->parentDeviceId = -1;
+}
+
 struct InputEndpointInfo : EndpointInfoBase
 {
 };
@@ -314,15 +340,16 @@ API_EXPORT void CloneInputEndpointInfo(InputEndpointInfo* source, InputEndpointI
 
     result->endpointRef = source->endpointRef;
     result->parentDeviceId = source->parentDeviceId;
-    result->parentDeviceName = source->parentDeviceName;
-    result->parentDeviceManufacturer = source->parentDeviceManufacturer;
-    result->parentDeviceModel = source->parentDeviceModel;
+    result->parentDeviceName = CloneCString(source->parentDeviceName);
+    result->parentDeviceManufacturer = CloneCString(source->parentDeviceManufacturer);
+    result->parentDeviceModel = CloneCString(source->parentDeviceModel);
 
     *info = result;
 }
 
 API_EXPORT void DeleteInputEndpointInfo(InputEndpointInfo* info)
 {
+    FreeParentDeviceInfoStrings(info);
     delete info;
 }
 
@@ -336,15 +363,16 @@ API_EXPORT void CloneOutputEndpointInfo(OutputEndpointInfo* source, OutputEndpoi
 
     result->endpointRef = source->endpointRef;
     result->parentDeviceId = source->parentDeviceId;
-    result->parentDeviceName = source->parentDeviceName;
-    result->parentDeviceManufacturer = source->parentDeviceManufacturer;
-    result->parentDeviceModel = source->parentDeviceModel;
+    result->parentDeviceName = CloneCString(source->parentDeviceName);
+    result->parentDeviceManufacturer = CloneCString(source->parentDeviceManufacturer);
+    result->parentDeviceModel = CloneCString(source->parentDeviceModel);
 
     *info = result;
 }
 
 API_EXPORT void DeleteOutputEndpointInfo(OutputEndpointInfo* info)
 {
+    FreeParentDeviceInfoStrings(info);
     delete info;
 }
 
