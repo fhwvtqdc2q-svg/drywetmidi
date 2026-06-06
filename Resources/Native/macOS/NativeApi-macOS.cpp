@@ -402,7 +402,7 @@ GETSTRINGPROPERTYRESULT GetStringPropertyValue(MIDIObjectRef obj, CFStringRef pr
     CFStringRef stringRef = nullptr;
     OSStatus status = MIDIObjectGetStringProperty(obj, property, &stringRef);
 
-    if (status != noErr)
+    if (status != noErr || stringRef == nullptr)
     {
         *errorCode = status;
         return GETSTRINGPROPERTYRESULT_FAILEDGETVALUE;
@@ -686,7 +686,7 @@ void* ThreadProc(void* data)
     CFStringRef nameRef = CFStringCreateWithCString(kCFAllocatorDefault, sessionHandle->name, kCFStringEncodingUTF8);
     if (!nameRef)
     {
-        sessionHandle->clientCreationStatus = 123;
+        sessionHandle->clientCreationStatus = kMIDIUnknownError;
         sessionHandle->clientCreated.store(1);
         return nullptr;
     }
@@ -744,7 +744,6 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
         if (elapsed >= timeoutMs)
         {
             pthread_cancel(sessionHandle->thread);
-            delete sessionHandle;
             return SESSION_OPENRESULT_CLIENTCREATIONTIMEOUT;
         }
     }
