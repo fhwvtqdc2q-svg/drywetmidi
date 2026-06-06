@@ -2154,7 +2154,7 @@ API_EXPORT OUT_GETPROPERTYRESULT API_CALL GetOutputEndpointOptions(OutputEndpoin
     return OUT_GETPROPERTYRESULT_OK;
 }
 
-API_EXPORT OUT_OPENRESULT API_CALL OpenOutputEndpoint_Win(OutputEndpointInfo* info, void* sessionHandle, void** handle, int* errorCode)
+API_EXPORT OUT_OPENRESULT API_CALL OpenOutputEndpoint_Win(OutputEndpointInfo* info, void* sessionHandle, DWORD_PTR callback, void** handle, int* errorCode)
 {
     *errorCode = 0;
 
@@ -2168,7 +2168,7 @@ API_EXPORT OUT_OPENRESULT API_CALL OpenOutputEndpoint_Win(OutputEndpointInfo* in
         deviceIndex = info->deviceIndex;
 
     HMIDIOUT outHandle;
-    MMRESULT result = midiOutOpen(&outHandle, deviceIndex, 0, 0, CALLBACK_NULL);
+    MMRESULT result = midiOutOpen(&outHandle, deviceIndex, callback, 0, CALLBACK_FUNCTION);
     if (result != MMSYSERR_NOERROR)
     {
         delete outputDeviceHandle;

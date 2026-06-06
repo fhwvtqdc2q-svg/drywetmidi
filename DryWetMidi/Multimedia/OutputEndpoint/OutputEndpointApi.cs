@@ -180,7 +180,7 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         [LibraryImport(NativeApi.LibraryName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-        private static partial OUT_OPENRESULT OpenOutputEndpoint_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, out IntPtr handle, out int errorCode);
+        private static partial OUT_OPENRESULT OpenOutputEndpoint_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, Callback_Win callback, out IntPtr handle, out int errorCode);
 
         [LibraryImport(NativeApi.LibraryName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -275,7 +275,7 @@ namespace Melanchall.DryWetMidi.Multimedia
         private static extern OUT_GETPROPERTYRESULT GetOutputEndpointDriverVersion(IntPtr info, out int value, out int errorCode);
 
         [DllImport(NativeApi.LibraryName, ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
-        private static extern OUT_OPENRESULT OpenOutputEndpoint_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, out IntPtr handle, out int errorCode);
+        private static extern OUT_OPENRESULT OpenOutputEndpoint_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, Callback_Win callback, out IntPtr handle, out int errorCode);
 
         [DllImport(NativeApi.LibraryName, ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
         private static extern OUT_OPENRESULT OpenOutputEndpoint_Mac(IntPtr info, MidiDevicesSessionHandle sessionHandle, out IntPtr handle, out int errorCode);
@@ -358,9 +358,9 @@ namespace Melanchall.DryWetMidi.Multimedia
             return AreOutputEndpointsEqual(info1, info2);
         }
 
-        public static OUT_OPENRESULT Api_OpenDevice_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, out IntPtr handle, out int errorCode)
+        public static OUT_OPENRESULT Api_OpenDevice_Win(IntPtr info, MidiDevicesSessionHandle sessionHandle, Callback_Win callback, out IntPtr handle, out int errorCode)
         {
-            return OpenOutputEndpoint_Win(info, sessionHandle, out handle, out errorCode);
+            return OpenOutputEndpoint_Win(info, sessionHandle, callback, out handle, out errorCode);
         }
 
         public static OUT_OPENRESULT Api_OpenDevice_Mac(IntPtr info, MidiDevicesSessionHandle sessionHandle, out IntPtr handle, out int errorCode)
