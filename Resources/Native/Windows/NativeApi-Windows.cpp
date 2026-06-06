@@ -1419,7 +1419,14 @@ API_EXPORT IN_GETALLINFORESULT API_CALL GetInputEndpointsInfo(Configuration* con
 
                     auto getInputEndpointInfoResult = GetInputEndpointInfo(port.PortNumber(), endpoint.EndpointDeviceId(), port.PortDeviceId(), &inputDeviceInfo, errorCode);
                     if (getInputEndpointInfoResult != IN_GETINFORESULT_OK)
+                    {
+                        for (auto& info : inputDevicesInfo)
+                        {
+                            DeleteInputEndpointInfo(info);
+                        }
+
                         return ConvertToGetAllInInfoResult(getInputEndpointInfoResult);
+                    }
 
                     inputDevicesInfo.push_back(inputDeviceInfo);
                 }
@@ -1468,7 +1475,13 @@ API_EXPORT IN_GETALLINFORESULT API_CALL GetInputEndpointsInfo(Configuration* con
         auto getInputEndpointInfoResult = GetInputEndpointInfo(i, &inputDeviceInfo, errorCode);
         if (getInputEndpointInfoResult != IN_GETINFORESULT_OK)
         {
+            for (int j = 0; j < i; j++)
+            {
+                DeleteInputEndpointInfo(result[j]);
+            }
+
             delete[] result;
+
             return ConvertToGetAllInInfoResult(getInputEndpointInfoResult);
         }
 
@@ -1875,7 +1888,14 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
 
             auto getOutputEndpointInfoResult = GetOutputEndpointInfo(i, &outputDeviceInfo, errorCode);
             if (getOutputEndpointInfoResult != OUT_GETINFORESULT_OK)
+            {
+                for (auto& info : outputDevicesInfo)
+                {
+                    DeleteOutputEndpointInfo(info);
+                }
+
                 return ConvertToGetAllOutInfoResult(getOutputEndpointInfoResult);
+            }
             
             if (wcscmp(outputDeviceInfo->caps->szPname, L"Microsoft GS Wavetable Synth") == 0)
             {
@@ -1953,7 +1973,13 @@ API_EXPORT OUT_GETALLINFORESULT API_CALL GetOutputEndpointsInfo(Configuration* c
         auto getOutputEndpointInfoResult = GetOutputEndpointInfo(i, &outputDeviceInfo, &errorCode);
         if (getOutputEndpointInfoResult != OUT_GETINFORESULT_OK)
         {
+            for (int j = 0; j < i; j++)
+            {
+                DeleteOutputEndpointInfo(result[j]);
+            }
+
             delete[] result;
+
             return ConvertToGetAllOutInfoResult(getOutputEndpointInfoResult);
         }
 
@@ -2411,16 +2437,19 @@ API_EXPORT VIRTUAL_OPENRESULT API_CALL OpenVirtualDevice_Win(
     }
     catch (const winrt::hresult_error& e)
     {
+        delete virtualDeviceInfo;
         configuration->activityCallback(FormatError(e, L"Create virtual device"));
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
     catch (const std::exception& e)
     {
+        delete virtualDeviceInfo;
         configuration->activityCallback(FormatError(e, L"Create virtual device"));
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
     catch (...)
     {
+        delete virtualDeviceInfo;
         configuration->activityCallback(L"Failed to create virtual device");
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
@@ -2439,10 +2468,14 @@ API_EXPORT VIRTUAL_CLOSERESULT API_CALL CloseVirtualDevice(VirtualDeviceInfo* in
             basicLoopback::MidiBasicLoopbackEndpointRemovalConfig{ info->associationId });
 
         if (!removed)
+        {
+            delete info;
             return VIRTUAL_CLOSERESULT_FAILED;
+        }
     }
     catch (...)
     {
+        delete info;
         return VIRTUAL_CLOSERESULT_WMSERROR;
     }
 

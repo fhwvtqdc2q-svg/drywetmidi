@@ -785,7 +785,13 @@ API_EXPORT IN_GETALLINFORESULT GetInputEndpointsInfo(Configuration* configuratio
         auto getInputEndpointInfoResult = GetInputEndpointInfo(i, &inputDeviceInfo, errorCode);
         if (getInputEndpointInfoResult != IN_GETINFORESULT_OK)
         {
+            for (int j = 0; j < i; j++)
+            {
+                delete result[j];
+            }
+
             delete[] result;
+
             return IN_GETALLINFORESULT_UNKNOWNERRORONGETINFO;
         }
 
@@ -1062,7 +1068,13 @@ API_EXPORT OUT_GETALLINFORESULT GetOutputEndpointsInfo(Configuration* configurat
         auto getOutputEndpointInfoResult = GetOutputEndpointInfo(i, &outputDeviceInfo, errorCode);
         if (getOutputEndpointInfoResult != OUT_GETINFORESULT_OK)
         {
+            for (int j = 0; j < i; j++)
+            {
+                delete result[j];
+            }
+
             delete[] result;
+
             return OUT_GETALLINFORESULT_UNKNOWNERRORONGETINFO;
         }
 
@@ -1407,6 +1419,8 @@ API_EXPORT VIRTUAL_CLOSERESULT CloseVirtualDevice(VirtualDeviceInfo* info, int* 
     {
         *errorCode = status;
 
+        delete info;
+
         switch (status)
         {
             case kMIDIUnknownEndpoint: return VIRTUAL_CLOSERESULT_DISPOSESOURCE_UNKNOWNENDPOINT;
@@ -1420,6 +1434,8 @@ API_EXPORT VIRTUAL_CLOSERESULT CloseVirtualDevice(VirtualDeviceInfo* info, int* 
     if (status != noErr)
     {
         *errorCode = status;
+
+        delete info;
 
         switch (status)
         {
