@@ -172,8 +172,8 @@ void* TickGeneratorSessionThreadRoutine(void* data)
 
     //
 
-    sessionHandle->active.store(1);
     sessionHandle->runLoopRef = (CFRunLoopRef)CFRetain(runLoopRef);
+    sessionHandle->active.store(1);
 
     CFRunLoopRun();
 
@@ -298,6 +298,8 @@ API_EXPORT TG_STOPRESULT StopHighPrecisionTickGenerator(TickGeneratorSessionHand
     *errorCode = 0;
 
     CFRunLoopRemoveTimer(sessionHandle->runLoopRef, tickGeneratorInfo->timerRef, kCFRunLoopDefaultMode);
+    CFRelease(tickGeneratorInfo->timerRef);
+
     delete tickGeneratorInfo;
     return TG_STOPRESULT_OK;
 }
@@ -722,11 +724,11 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
         return SESSION_OPENRESULT_THREADSTARTERROR;
     }
 
-    auto startTime = std::chrono::steady_clock::now();
-    const auto timeoutMs = 5000;
+    //auto startTime = std::chrono::steady_clock::now();
+    //const auto timeoutMs = 5000;
 
-    while (sessionHandle->clientCreated.load() == 0)
-    {
+    while (sessionHandle->clientCreated.load() == 0);
+    /*{
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -739,7 +741,7 @@ API_EXPORT SESSION_OPENRESULT OpenSession_Mac(const char* name, Configuration* c
             delete sessionHandle;
             return SESSION_OPENRESULT_CLIENTCREATIONTIMEOUT;
         }
-    }
+    }*/
 
     if (sessionHandle->clientCreationStatus != noErr)
     {

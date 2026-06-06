@@ -118,7 +118,7 @@ namespace Melanchall.DryWetMidi.Common
 
             var attribute = typeof(TResult)
                 .GetFields(BindingFlags.Static | BindingFlags.Public)
-                .First(f => f.GetValue(null).Equals(result))
+                .FirstOrDefault(f => f.GetValue(null).Equals(result))
                 .GetCustomAttributes(typeof(NativeErrorTypeAttribute))
                 .FirstOrDefault() as NativeErrorTypeAttribute;
 

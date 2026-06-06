@@ -1221,7 +1221,11 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
 
                     if (!ok)
                     {
-                        // TODO
+                        DeleteInputEndpointInfos(inputDevicesInfo);
+                        DeleteInputEndpointInfos(endpointDevicesInfo.inputDevicesInfo);
+                        DeleteOutputEndpointInfos(outputDevicesInfo);
+                        DeleteOutputEndpointInfos(endpointDevicesInfo.outputDevicesInfo);
+
                         return;
                     }
 
@@ -1741,7 +1745,12 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
     if (result != MMSYSERR_NOERROR)
     {
         LeaveCriticalSection(&inputDeviceHandle->lock);
+        DeleteCriticalSection(&inputDeviceHandle->lock);
+
         *errorCode = result;
+
+        delete[] inputDeviceHandle->sysExHeaders;
+        delete inputDeviceHandle;
 
         switch (result)
         {
@@ -1771,7 +1780,11 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
     if (result != MMSYSERR_NOERROR)
     {
         LeaveCriticalSection(&inputDeviceHandle->lock);
+        DeleteCriticalSection(&inputDeviceHandle->lock);
+
         *errorCode = result;
+
+        delete inputDeviceHandle;
 
         switch (result)
         {
