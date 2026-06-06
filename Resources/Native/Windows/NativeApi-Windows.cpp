@@ -2215,11 +2215,6 @@ API_EXPORT OUT_CLOSERESULT API_CALL CloseOutputEndpoint(void* handle, int* error
         return OUT_CLOSERESULT_CLOSE_UNKNOWNERROR;
     }
 
-    // if (outputDeviceHandle->info)
-    // {
-    //     DeleteOutputEndpointInfo(outputDeviceHandle->info);
-    // }
-
     delete outputDeviceHandle;
 
     return OUT_CLOSERESULT_OK;
