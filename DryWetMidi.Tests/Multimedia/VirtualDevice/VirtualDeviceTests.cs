@@ -411,7 +411,7 @@ namespace Melanchall.DryWetMidi.Tests.Multimedia
         {
             var previousNames = Enumerable
                 .Range(0, previousCount)
-                .Select(i => Guid.NewGuid().ToString())
+                .Select(i => NamesProvider.GetRandomVirtualDeviceName())
                 .ToArray();
 
             var virtualDevices = new VirtualDevice[previousCount];
@@ -423,7 +423,7 @@ namespace Melanchall.DryWetMidi.Tests.Multimedia
 
             Thread.Sleep(2000);
 
-            const string lastVirtualDeviceName = "Last virtual device";
+            var lastVirtualDeviceName = NamesProvider.GetRandomVirtualDeviceName();
 
             using (var lastVirtualDevice = VirtualDevice.Create(lastVirtualDeviceName))
             {
@@ -453,7 +453,7 @@ namespace Melanchall.DryWetMidi.Tests.Multimedia
 
         private VirtualDevice GetVirtualDevice(string name = null)
         {
-            var deviceName = name ?? Guid.NewGuid().ToString().Replace("-", string.Empty).Substring(0, 10);
+            var deviceName = name ?? NamesProvider.GetRandomVirtualDeviceName();
             return VirtualDevice.Create(deviceName);
         }
 

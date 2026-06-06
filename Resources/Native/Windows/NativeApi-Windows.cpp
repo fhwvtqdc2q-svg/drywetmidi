@@ -2360,8 +2360,8 @@ API_EXPORT char API_CALL IsOutputEndpointPropertySupported(OUT_PROPERTY property
 
 struct VirtualDeviceInfo
 {
-    InputEndpointInfo* inputDeviceInfo;
-    OutputEndpointInfo* outputDeviceInfo;
+    InputEndpointInfo* inputDeviceInfo = nullptr;
+    OutputEndpointInfo* outputDeviceInfo = nullptr;
     const wchar_t* name;
     winrt::guid associationId;
     std::wstring endpointDeviceId;
@@ -2396,6 +2396,17 @@ API_EXPORT VIRTUAL_OPENRESULT API_CALL OpenVirtualDevice_Win(
         delete virtualDeviceInfo;
         return VIRTUAL_OPENRESULT_WMSBASICLOOPBACKUNAVAILABLE;
     }
+
+    auto cleanupVirtualDevice = [&virtualDeviceInfo]()
+    {
+        if (virtualDeviceInfo->inputDeviceInfo != nullptr)
+            DeleteInputEndpointInfo(virtualDeviceInfo->inputDeviceInfo);
+
+        if (virtualDeviceInfo->outputDeviceInfo != nullptr)
+            DeleteOutputEndpointInfo(virtualDeviceInfo->outputDeviceInfo);
+
+        delete virtualDeviceInfo;
+    };
 
     try
     {
@@ -2459,7 +2470,7 @@ API_EXPORT VIRTUAL_OPENRESULT API_CALL OpenVirtualDevice_Win(
         OUT_GETINFORESULT outputResult = GetOutputEndpointInfo(outputPort.PortNumber(), endpointId, outputPort.PortDeviceId(), &outputDeviceInfo, errorCode);
         if (outputResult != OUT_GETINFORESULT_OK)
         {
-            delete virtualDeviceInfo->inputDeviceInfo;
+            DeleteInputEndpointInfo(virtualDeviceInfo->inputDeviceInfo);
             delete virtualDeviceInfo;
             return VIRTUAL_OPENRESULT_FAILEDGETOUTPUTDEVICEINFO;
         }
@@ -2468,19 +2479,19 @@ API_EXPORT VIRTUAL_OPENRESULT API_CALL OpenVirtualDevice_Win(
     }
     catch (const winrt::hresult_error& e)
     {
-        delete virtualDeviceInfo;
+        cleanupVirtualDevice();
         configuration->activityCallback(FormatError(e, L"Create virtual device"));
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
     catch (const std::exception& e)
     {
-        delete virtualDeviceInfo;
+        cleanupVirtualDevice();
         configuration->activityCallback(FormatError(e, L"Create virtual device"));
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
     catch (...)
     {
-        delete virtualDeviceInfo;
+        cleanupVirtualDevice();
         configuration->activityCallback(L"Failed to create virtual device");
         return VIRTUAL_OPENRESULT_WMSERROR;
     }
