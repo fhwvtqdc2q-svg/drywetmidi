@@ -1244,17 +1244,14 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                 }
                 catch (const winrt::hresult_error& e)
                 {
-                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (const std::exception& e)
                 {
-                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (...)
                 {
-                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(L"Failed to process endpoint added");
                 }
             };
