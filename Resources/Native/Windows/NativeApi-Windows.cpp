@@ -1692,8 +1692,6 @@ API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info,
     InitializeCriticalSection(&inputDeviceHandle->lock);
     inputDeviceHandle->isClosing = 0;
 
-    *handle = inputDeviceHandle;
-
     auto deviceIndex = FindPortIndex(inputDeviceInfo->endpointDeviceId, inputDeviceInfo->portDeviceId, midi2::Midi1PortFlow::MidiMessageSource);
     if (deviceIndex < 0)
         deviceIndex = inputDeviceInfo->deviceIndex;
@@ -1701,6 +1699,7 @@ API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info,
     MMRESULT result = midiInOpen(&inputDeviceHandle->handle, deviceIndex, callback, 0, CALLBACK_FUNCTION);
     if (result != MMSYSERR_NOERROR)
     {
+        delete[] inputDeviceHandle->sysExHeaders;
         DeleteCriticalSection(&inputDeviceHandle->lock);
         delete inputDeviceHandle;
 
@@ -1728,6 +1727,8 @@ API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info,
             // TODO
         }
     }
+
+    *handle = inputDeviceHandle;
 
     return IN_OPENRESULT_OK;
 }

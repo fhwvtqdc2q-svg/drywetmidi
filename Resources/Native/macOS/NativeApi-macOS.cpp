@@ -113,7 +113,7 @@ struct TickGeneratorSessionHandle
     CFRunLoopRef runLoopRef;
     TGSESSION_OPENRESULT threadStartResult;
     int threadStartError;
-    CFRunLoopTimerRef timerRef;
+    CFRunLoopTimerRef timerRef = nullptr;
 };
 
 struct TickGeneratorInfo
@@ -144,6 +144,7 @@ void* TickGeneratorSessionThreadRoutine(void* data)
 
     CFRunLoopRef runLoopRef = CFRunLoopGetCurrent();
     CFRunLoopAddTimer(runLoopRef, timerRef, kCFRunLoopDefaultMode);
+    CFRelease(timerRef);
     
     // Set realtime priority
     // (thanks to https://stackoverflow.com/a/44310370/2975589)
@@ -168,6 +169,9 @@ void* TickGeneratorSessionThreadRoutine(void* data)
     kr = thread_policy_set(threadId, THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t)&constraintPolicy, THREAD_TIME_CONSTRAINT_POLICY_COUNT);
     if (kr != KERN_SUCCESS)
     {
+        CFRunLoopRemoveTimer(runLoopRef, timerRef, kCFRunLoopDefaultMode);
+        CFRelease(timerRef);
+        sessionHandle->timerRef = nullptr;
         sessionHandle->threadStartError = kr;
         sessionHandle->threadStartResult = TGSESSION_OPENRESULT_FAILEDTOSETREALTIMEPRIORITY;
         return nullptr;
@@ -235,8 +239,7 @@ API_EXPORT TGSESSION_CLOSERESULT CloseTickGeneratorSession(void* handle, int* er
 
     TickGeneratorSessionHandle* sessionHandle = static_cast<TickGeneratorSessionHandle*>(handle);
 
-    // CFRunLoopRemoveTimer(sessionHandle->runLoopRef, sessionHandle->timerRef, kCFRunLoopDefaultMode);
-    // CFRelease(sessionHandle->timerRef);
+    CFRunLoopRemoveTimer(sessionHandle->runLoopRef, sessionHandle->timerRef, kCFRunLoopDefaultMode);
 
     if (sessionHandle->sessionClosed.exchange(1) == 1 || sessionHandle->runLoopRef == nullptr)
         return SESSION_CLOSERESULT_OK;
@@ -554,11 +557,12 @@ void HandleSource(MIDIEndpointRef source, SessionHandle* sessionHandle, SESSION_
     if (sessionHandle->sessionClosed.load() == 1)
         return;
 
+    if (sessionHandle->inputDeviceCallback == nullptr)
+        return;
+
     InputEndpointInfo* inputDeviceInfo = new InputEndpointInfo();
     inputDeviceInfo->endpointRef = source;
-
-    if (sessionHandle->inputDeviceCallback != nullptr)
-        sessionHandle->inputDeviceCallback(inputDeviceInfo, operation);
+    sessionHandle->inputDeviceCallback(inputDeviceInfo, operation);
 }
 
 void HandleDestination(MIDIEndpointRef destination, SessionHandle* sessionHandle, SESSION_CALLBACKOPERATION operation)
@@ -566,11 +570,12 @@ void HandleDestination(MIDIEndpointRef destination, SessionHandle* sessionHandle
     if (sessionHandle->sessionClosed.load() == 1)
         return;
 
+    if (sessionHandle->outputDeviceCallback == nullptr)
+        return;
+
     OutputEndpointInfo* outputDeviceInfo = new OutputEndpointInfo();
     outputDeviceInfo->endpointRef = destination;
-
-    if (sessionHandle->outputDeviceCallback != nullptr)
-        sessionHandle->outputDeviceCallback(outputDeviceInfo, operation);
+    sessionHandle->outputDeviceCallback(outputDeviceInfo, operation);
 }
 
 void HandleEntitySources(MIDIEntityRef entity, SessionHandle* sessionHandle, SESSION_CALLBACKOPERATION operation)
