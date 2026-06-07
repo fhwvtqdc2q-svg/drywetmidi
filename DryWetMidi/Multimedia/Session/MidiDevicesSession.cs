@@ -85,42 +85,26 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         private static void InputEndpointCallback(IntPtr info, MidiDevicesSessionApi.SESSION_CALLBACKOPERATION operation)
         {
-            // TODO: simplify
+            var handler = operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED
+                ? InputEndpointAdded
+                : InputEndpointRemoved;
 
-            if (operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED)
-            {
-                if (InputEndpointAdded != null)
-                    InputEndpointAdded?.Invoke(null, info);
-                else
-                    InputEndpointApi.Api_DeleteDeviceInfo(info);
-            }
+            if (handler != null)
+                handler.Invoke(null, info);
             else
-            {
-                if (InputEndpointRemoved != null)
-                    InputEndpointRemoved?.Invoke(null, info);
-                else
-                    InputEndpointApi.Api_DeleteDeviceInfo(info);
-            }
+                InputEndpointApi.Api_DeleteDeviceInfo(info);
         }
 
         private static void OutputEndpointCallback(IntPtr info, MidiDevicesSessionApi.SESSION_CALLBACKOPERATION operation)
         {
-            // TODO: simplify
+            var handler = operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED
+                ? OutputEndpointAdded
+                : OutputEndpointRemoved;
 
-            if (operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED)
-            {
-                if (OutputEndpointAdded != null)
-                    OutputEndpointAdded?.Invoke(null, info);
-                else
-                    OutputEndpointApi.Api_DeleteDeviceInfo(info);
-            }
+            if (handler != null)
+                handler.Invoke(null, info);
             else
-            {
-                if (OutputEndpointRemoved != null)
-                    OutputEndpointRemoved?.Invoke(null, info);
-                else
-                    OutputEndpointApi.Api_DeleteDeviceInfo(info);
-            }
+                OutputEndpointApi.Api_DeleteDeviceInfo(info);
         }
 
         #endregion
