@@ -846,7 +846,7 @@ API_EXPORT IN_GETALLINFORESULT GetInputEndpointsInfo(Configuration* configuratio
         {
             for (int j = 0; j < i; j++)
             {
-                delete result[j];
+                DeleteInputEndpointInfo(result[j]);
             }
 
             delete[] result;
@@ -1129,7 +1129,7 @@ API_EXPORT OUT_GETALLINFORESULT GetOutputEndpointsInfo(Configuration* configurat
         {
             for (int j = 0; j < i; j++)
             {
-                delete result[j];
+                DeleteOutputEndpointInfo(result[j]);
             }
 
             delete[] result;
@@ -1380,8 +1380,8 @@ API_EXPORT char IsOutputEndpointPropertySupported(OUT_PROPERTY property)
 
 struct VirtualDeviceInfo
 {
-    InputEndpointInfo* inputDeviceInfo;
-    OutputEndpointInfo* outputDeviceInfo;
+    InputEndpointInfo* inputDeviceInfo = nullptr;
+    OutputEndpointInfo* outputDeviceInfo = nullptr;
     const char* name;
     bool isMuted = false;
 };
@@ -1433,6 +1433,7 @@ API_EXPORT VIRTUAL_OPENRESULT OpenVirtualDevice_Mac(
     CFStringRef nameRef2 = CFStringCreateWithCString(nullptr, name, kCFStringEncodingUTF8);
     if (!nameRef2)
     {
+        MIDIEndpointDispose(sourceRef);
         delete inputDeviceInfo;
         delete virtualDeviceInfo;
 
@@ -1445,6 +1446,7 @@ API_EXPORT VIRTUAL_OPENRESULT OpenVirtualDevice_Mac(
     
     if (status != noErr)
     {
+        MIDIEndpointDispose(sourceRef);
         delete inputDeviceInfo;
         delete virtualDeviceInfo;
 

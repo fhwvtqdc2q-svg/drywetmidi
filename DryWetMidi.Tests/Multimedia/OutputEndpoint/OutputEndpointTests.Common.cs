@@ -346,18 +346,22 @@ namespace Melanchall.DryWetMidi.Tests.Multimedia
             var lastVirtualDeviceName = NamesProvider.GetRandomVirtualDeviceName();
 
             using (var lastVirtualDevice = VirtualDevice.Create(lastVirtualDeviceName))
-            using (var outputEndpoint = OutputEndpoint.GetByName(lastVirtualDeviceName))
             {
-                for (var i = 0; i < previousCount; i++)
-                {
-                    virtualDevices[i]?.Dispose();
-                }
-
                 Thread.Sleep(2000);
 
-                Assert.DoesNotThrow(
-                    () => outputEndpoint.SendEvent(new NoteOnEvent()),
-                    "Exception has been thrown.");
+                using (var outputEndpoint = OutputEndpoint.GetByName(lastVirtualDeviceName))
+                {
+                    for (var i = 0; i < previousCount; i++)
+                    {
+                        virtualDevices[i]?.Dispose();
+                    }
+
+                    Thread.Sleep(2000);
+
+                    Assert.DoesNotThrow(
+                        () => outputEndpoint.SendEvent(new NoteOnEvent()),
+                        "Exception has been thrown.");
+                }
             }
         }
 
