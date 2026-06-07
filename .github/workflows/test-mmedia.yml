@@ -53,10 +53,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          #- os: windows-11-arm
-          #  framework: Net
+          - os: windows-11-arm
+            framework: Net
+            win-arch: 'arm64'
           - os: macos-latest
             framework:  Net
+            win-arch: 'x64'
     
     steps:
       - name:  Checkout
@@ -95,6 +97,7 @@ jobs:
         with:
           enabled: 'true'
           ports-names: 'MIDI A,MIDI B,MIDI C'
+          arch: ${{ matrix.win-arch }}
       
       - name: Create MIDI ports (macOS)
         if: runner.os == 'macOS'

@@ -34,11 +34,9 @@ jobs:
       fail-fast: false
       matrix: 
         include:
-          # Waiting for MIDI Services rollout in Win 11
-          # and ability to install midi-console
-          #- os: windows-11-arm
-          #  framework: Net
-          #  win-arch: 'arm64'
+          - os: windows-11-arm
+            framework: Net
+            win-arch: 'arm64'
           - os: macos-latest
             framework: Net
             win-arch: 'x64'
