@@ -240,8 +240,14 @@ API_EXPORT TGSESSION_CLOSERESULT CloseTickGeneratorSession(void* handle, int* er
 
     TickGeneratorSessionHandle* sessionHandle = static_cast<TickGeneratorSessionHandle*>(handle);
 
-    if (sessionHandle->sessionClosed.exchange(1) == 1 || sessionHandle->runLoopRef == nullptr)
+    if (sessionHandle->sessionClosed.exchange(1) == 1)
         return SESSION_CLOSERESULT_OK;
+
+    if (sessionHandle->runLoopRef == nullptr)
+    {
+        delete sessionHandle;
+        return SESSION_CLOSERESULT_OK;
+    }
 
     if (sessionHandle->timerRef != nullptr)
     {

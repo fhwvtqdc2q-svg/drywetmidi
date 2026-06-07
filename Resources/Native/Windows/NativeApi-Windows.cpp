@@ -1100,6 +1100,8 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                     DeleteOutputEndpointInfos(endpointDevicesInfo.outputDevicesInfo);
                 };
 
+                bool ownershipTransferred = false;
+
                 try
                 {
                     EnsureWinMmPortsAvailable();
@@ -1231,6 +1233,7 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                     }
 
                     sessionHandle->endpointDevicesById[endpointKey] = endpointDevicesInfo;
+                    ownershipTransferred = true;
 
                     for (auto* inputDeviceInfo : inputDevicesInfo)
                     {
@@ -1244,14 +1247,23 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                 }
                 catch (const winrt::hresult_error& e)
                 {
+                    if (!ownershipTransferred)
+                        cleanupAllDeviceInfos();
+
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (const std::exception& e)
                 {
+                    if (!ownershipTransferred)
+                        cleanupAllDeviceInfos();
+
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (...)
                 {
+                    if (!ownershipTransferred)
+                        cleanupAllDeviceInfos();
+
                     sessionHandle->configuration->activityCallback(L"Failed to process endpoint added");
                 }
             };
@@ -1672,7 +1684,7 @@ IN_PREPARESYSEXBUFFERRESULT PrepareSysExBuffer(HMIDIIN deviceHandle, int bufferS
     return IN_PREPARESYSEXBUFFERRESULT_OK;
 }
 
-API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info, void* sessionHandle, DWORD_PTR callback, int sysExBufferSize, int sysExBufferCount, void** handle, int* errorCode)
+API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info, SessionHandle* sessionHandle, DWORD_PTR callback, int sysExBufferSize, int sysExBufferCount, void** handle, int* errorCode)
 {
     *errorCode = 0;
 
@@ -1718,6 +1730,8 @@ API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info,
         return IN_OPENRESULT_UNKNOWNERROR;
     }
 
+    auto preparedBuffersCount = 0;
+
     for (int i = 0; i < sysExBufferCount; i++)
     {
         int prepareErrorCode;
@@ -1725,8 +1739,28 @@ API_EXPORT IN_OPENRESULT API_CALL OpenInputEndpoint_Win(InputEndpointInfo* info,
 
         if (prepareResult != IN_PREPARESYSEXBUFFERRESULT_OK)
         {
-            // TODO
+            auto errorMessage = L"Failed to prepare SysEx buffer " +
+                std::to_wstring(i) +
+                L" for input endpoint (" +
+                std::to_wstring(prepareResult) +
+                L", " +
+                std::to_wstring(prepareErrorCode) +
+                L")";
+            sessionHandle->configuration->activityCallback(errorMessage.c_str());
+            inputDeviceHandle->sysExHeaders[i] = nullptr;
+            continue;
         }
+
+        preparedBuffersCount++;
+    }
+
+    if (preparedBuffersCount == 0)
+    {
+        midiInClose(inputDeviceHandle->handle);
+        delete[] inputDeviceHandle->sysExHeaders;
+        DeleteCriticalSection(&inputDeviceHandle->lock);
+        delete inputDeviceHandle;
+        return IN_OPENRESULT_FAILEDPREPARESYSEXBUFFERS;
     }
 
     *handle = inputDeviceHandle;
@@ -2213,6 +2247,7 @@ API_EXPORT OUT_CLOSERESULT API_CALL CloseOutputEndpoint(void* handle, int* error
     {
         *errorCode = result;
 
+        midiOutClose(outputDeviceHandle->handle);
         delete outputDeviceHandle;
 
         switch (result)
