@@ -1741,6 +1741,25 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
     EnterCriticalSection(&inputDeviceHandle->lock);
     inputDeviceHandle->isClosing = 1;
 
+    auto cleanupSysExHeaders = [&inputDeviceHandle]()
+    {
+        for (int i = 0; i < inputDeviceHandle->sysExBufferCount; i++)
+        {
+            if (inputDeviceHandle->sysExHeaders[i] == nullptr)
+                continue;
+
+            LPMIDIHDR header = inputDeviceHandle->sysExHeaders[i];
+            midiInUnprepareHeader(inputDeviceHandle->handle, header, sizeof(MIDIHDR));
+
+            delete[] header->lpData;
+            delete header;
+
+            inputDeviceHandle->sysExHeaders[i] = nullptr;
+        }
+
+        delete[] inputDeviceHandle->sysExHeaders;
+    };
+
     MMRESULT result = midiInReset(inputDeviceHandle->handle);
     if (result != MMSYSERR_NOERROR)
     {
@@ -1749,7 +1768,8 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
 
         *errorCode = result;
 
-        delete[] inputDeviceHandle->sysExHeaders;
+        cleanupSysExHeaders();
+
         delete inputDeviceHandle;
 
         switch (result)
@@ -1760,21 +1780,7 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
         return IN_CLOSERESULT_RESET_UNKNOWNERROR;
     }
 
-    for (int i = 0; i < inputDeviceHandle->sysExBufferCount; i++)
-    {
-        if (inputDeviceHandle->sysExHeaders[i] == nullptr)
-            continue;
-
-        LPMIDIHDR header = inputDeviceHandle->sysExHeaders[i];
-        midiInUnprepareHeader(inputDeviceHandle->handle, header, sizeof(MIDIHDR));
-
-        delete[] header->lpData;
-        delete header;
-
-        inputDeviceHandle->sysExHeaders[i] = nullptr;
-    }
-
-    delete[] inputDeviceHandle->sysExHeaders;
+    cleanupSysExHeaders();
 
     result = midiInClose(inputDeviceHandle->handle);
     if (result != MMSYSERR_NOERROR)
@@ -2205,6 +2211,8 @@ API_EXPORT OUT_CLOSERESULT API_CALL CloseOutputEndpoint(void* handle, int* error
     {
         *errorCode = result;
 
+        delete outputDeviceHandle;
+
         switch (result)
         {
             case MMSYSERR_INVALHANDLE: return OUT_CLOSERESULT_RESET_INVALIDHANDLE;
@@ -2217,6 +2225,8 @@ API_EXPORT OUT_CLOSERESULT API_CALL CloseOutputEndpoint(void* handle, int* error
     if (result != MMSYSERR_NOERROR)
     {
         *errorCode = result;
+
+        delete outputDeviceHandle;
 
         switch (result)
         {

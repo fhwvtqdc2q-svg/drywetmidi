@@ -85,18 +85,42 @@ namespace Melanchall.DryWetMidi.Multimedia
 
         private static void InputEndpointCallback(IntPtr info, MidiDevicesSessionApi.SESSION_CALLBACKOPERATION operation)
         {
+            // TODO: simplify
+
             if (operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED)
-                InputEndpointAdded?.Invoke(null, info);
+            {
+                if (InputEndpointAdded != null)
+                    InputEndpointAdded?.Invoke(null, info);
+                else
+                    InputEndpointApi.Api_DeleteDeviceInfo(info);
+            }
             else
-                InputEndpointRemoved?.Invoke(null, info);
+            {
+                if (InputEndpointRemoved != null)
+                    InputEndpointRemoved?.Invoke(null, info);
+                else
+                    InputEndpointApi.Api_DeleteDeviceInfo(info);
+            }
         }
 
         private static void OutputEndpointCallback(IntPtr info, MidiDevicesSessionApi.SESSION_CALLBACKOPERATION operation)
         {
+            // TODO: simplify
+
             if (operation == MidiDevicesSessionApi.SESSION_CALLBACKOPERATION.SESSION_CALLBACKOPERATION_ENDPOINTADDED)
-                OutputEndpointAdded?.Invoke(null, info);
+            {
+                if (OutputEndpointAdded != null)
+                    OutputEndpointAdded?.Invoke(null, info);
+                else
+                    OutputEndpointApi.Api_DeleteDeviceInfo(info);
+            }
             else
-                OutputEndpointRemoved?.Invoke(null, info);
+            {
+                if (OutputEndpointRemoved != null)
+                    OutputEndpointRemoved?.Invoke(null, info);
+                else
+                    OutputEndpointApi.Api_DeleteDeviceInfo(info);
+            }
         }
 
         #endregion
