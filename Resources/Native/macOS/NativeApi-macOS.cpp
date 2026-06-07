@@ -153,6 +153,8 @@ void* TickGeneratorSessionThreadRoutine(void* data)
     kern_return_t kr = mach_timebase_info(&timebase);
     if (kr != KERN_SUCCESS)
     {
+        CFRunLoopRemoveTimer(runLoopRef, timerRef, kCFRunLoopDefaultMode);
+        sessionHandle->timerRef = nullptr;
         sessionHandle->threadStartError = kr;
         sessionHandle->threadStartResult = TGSESSION_OPENRESULT_FAILEDTOGETTIMEBASEINFO;
         return nullptr;
@@ -170,7 +172,6 @@ void* TickGeneratorSessionThreadRoutine(void* data)
     if (kr != KERN_SUCCESS)
     {
         CFRunLoopRemoveTimer(runLoopRef, timerRef, kCFRunLoopDefaultMode);
-        CFRelease(timerRef);
         sessionHandle->timerRef = nullptr;
         sessionHandle->threadStartError = kr;
         sessionHandle->threadStartResult = TGSESSION_OPENRESULT_FAILEDTOSETREALTIMEPRIORITY;
@@ -239,10 +240,14 @@ API_EXPORT TGSESSION_CLOSERESULT CloseTickGeneratorSession(void* handle, int* er
 
     TickGeneratorSessionHandle* sessionHandle = static_cast<TickGeneratorSessionHandle*>(handle);
 
-    CFRunLoopRemoveTimer(sessionHandle->runLoopRef, sessionHandle->timerRef, kCFRunLoopDefaultMode);
-
     if (sessionHandle->sessionClosed.exchange(1) == 1 || sessionHandle->runLoopRef == nullptr)
         return SESSION_CLOSERESULT_OK;
+
+    if (sessionHandle->timerRef != nullptr)
+    {
+        CFRunLoopRemoveTimer(sessionHandle->runLoopRef, sessionHandle->timerRef, kCFRunLoopDefaultMode);
+        sessionHandle->timerRef = nullptr;
+    }
 
     if (sessionHandle->runLoopRef != nullptr)
         CFRunLoopStop(sessionHandle->runLoopRef);
@@ -691,6 +696,8 @@ void* ThreadProc(void* data)
     CFStringRef nameRef = CFStringCreateWithCString(kCFAllocatorDefault, sessionHandle->name, kCFStringEncodingUTF8);
     if (!nameRef)
     {
+        CFRelease(sessionHandle->runLoopRef);
+        sessionHandle->runLoopRef = nullptr;
         sessionHandle->clientCreationStatus = kMIDIUnknownError;
         sessionHandle->clientCreated.store(1);
         return nullptr;

@@ -1088,6 +1088,18 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
 
                 std::lock_guard<std::mutex> lock(sessionHandle->endpointDevicesLock);
 
+                std::vector<InputEndpointInfo*> inputDevicesInfo;
+                std::vector<OutputEndpointInfo*> outputDevicesInfo;
+                EndpointDevicesInfo endpointDevicesInfo;
+
+                auto cleanupAllDeviceInfos = [&]()
+                {
+                    DeleteInputEndpointInfos(inputDevicesInfo);
+                    DeleteInputEndpointInfos(endpointDevicesInfo.inputDevicesInfo);
+                    DeleteOutputEndpointInfos(outputDevicesInfo);
+                    DeleteOutputEndpointInfos(endpointDevicesInfo.outputDevicesInfo);
+                };
+
                 try
                 {
                     EnsureWinMmPortsAvailable();
@@ -1122,11 +1134,7 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                         }
                     }
 
-                    std::vector<InputEndpointInfo*> inputDevicesInfo;
-                    std::vector<OutputEndpointInfo*> outputDevicesInfo;
-
                     std::wstring endpointKey = endpointId.c_str();
-                    EndpointDevicesInfo endpointDevicesInfo;
 
                     auto ok = false;
                     int attempts = 0;
@@ -1137,10 +1145,7 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
 
                         ok = true;
 
-                        DeleteInputEndpointInfos(inputDevicesInfo);
-                        DeleteInputEndpointInfos(endpointDevicesInfo.inputDevicesInfo);
-                        DeleteOutputEndpointInfos(outputDevicesInfo);
-                        DeleteOutputEndpointInfos(endpointDevicesInfo.outputDevicesInfo);
+                        cleanupAllDeviceInfos();
 
                         auto endpointInformation = midi2::MidiEndpointDeviceInformation::CreateFromEndpointDeviceId(endpointId);
                         if (endpointInformation == nullptr)
@@ -1221,11 +1226,7 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
 
                     if (!ok)
                     {
-                        DeleteInputEndpointInfos(inputDevicesInfo);
-                        DeleteInputEndpointInfos(endpointDevicesInfo.inputDevicesInfo);
-                        DeleteOutputEndpointInfos(outputDevicesInfo);
-                        DeleteOutputEndpointInfos(endpointDevicesInfo.outputDevicesInfo);
-
+                        cleanupAllDeviceInfos();
                         return;
                     }
 
@@ -1243,14 +1244,17 @@ API_EXPORT SESSION_OPENRESULT API_CALL OpenSession_Win(
                 }
                 catch (const winrt::hresult_error& e)
                 {
+                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (const std::exception& e)
                 {
+                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(FormatError(e, L"Process endpoint added"));
                 }
                 catch (...)
                 {
+                    cleanupAllDeviceInfos();
                     sessionHandle->configuration->activityCallback(L"Failed to process endpoint added");
                 }
             };
@@ -1770,7 +1774,7 @@ API_EXPORT IN_CLOSERESULT API_CALL CloseInputEndpoint(void* handle, int* errorCo
         *errorCode = result;
 
         cleanupSysExHeaders();
-
+        midiInClose(inputDeviceHandle->handle);
         delete inputDeviceHandle;
 
         switch (result)
